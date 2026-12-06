@@ -12,14 +12,6 @@ export function getFileOpenPosition(
   }
   const line = getOptionalPositiveIntegerFlag(flags, 'line')
   const column = getOptionalPositiveIntegerFlag(flags, 'column')
-  for (const [name, value] of [
-    ['line', line],
-    ['column', column]
-  ] as const) {
-    if (value !== undefined && !Number.isSafeInteger(value)) {
-      throw new RuntimeClientError('invalid_argument', `Invalid positive integer for --${name}`)
-    }
-  }
   if (line === undefined) {
     if (column !== undefined) {
       throw new RuntimeClientError('invalid_argument', '--column requires --line.')
