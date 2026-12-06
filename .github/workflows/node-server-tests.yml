@@ -711,7 +711,10 @@ jobs:
           MUSL_RUST_HELPERS
       - name: Clean up the Alpine qualification container
         if: always()
-        run: docker rm --force orcad-alpine
+        run: |
+          if docker container inspect orcad-alpine >/dev/null 2>&1; then
+            docker rm --force orcad-alpine
+          fi
       - name: Keep this runner's musl slot for the desktop template
         if: inputs.build_template
         uses: actions/upload-artifact@v7
