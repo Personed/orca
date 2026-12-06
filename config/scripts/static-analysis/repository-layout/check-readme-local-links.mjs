@@ -9,7 +9,7 @@ const TRANSLATED_README_DIR = path.join('docs', 'readme')
 const EXTERNAL_TARGET = /^(?:[a-z][a-z0-9+.-]*:|#|\/\/)/i
 const HTML_ATTRIBUTE = /\b(src|srcset|href)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
 // CommonMark allows spaces and parentheses inside an angle-bracket destination.
-const MARKDOWN_LINK = /!?\[[^\]]*\]\((?:<([^<>\n]*)>|([^)\s]+))(?:\s+"[^"]*")?\)/g
+const MARKDOWN_LINK = /(!?)\[[^\]]*\]\((?:<([^<>\n]*)>|([^)\s]+))(?:\s+"[^"]*")?\)/g
 
 function readmeFiles(root) {
   const translated = readdirSync(path.join(root, TRANSLATED_README_DIR))
@@ -71,16 +71,17 @@ function* srcsetTargets(value) {
 function* localTargets(markdown) {
   for (const [, attribute, doubleQuoted, singleQuoted] of markdown.matchAll(HTML_ATTRIBUTE)) {
     const value = doubleQuoted ?? singleQuoted
+    const name = attribute.toLowerCase()
     // Only srcset lists candidates; each begins with its URL. src/href hold one whole URL.
-    const targets = attribute.toLowerCase() === 'srcset' ? srcsetTargets(value) : [value.trim()]
+    const targets = name === 'srcset' ? srcsetTargets(value) : [value.trim()]
     for (const target of targets) {
       if (target) {
-        yield target
+        yield [target, name === 'href']
       }
     }
   }
-  for (const [, angleDestination, bareDestination] of markdown.matchAll(MARKDOWN_LINK)) {
-    yield angleDestination ?? bareDestination
+  for (const [, image, angleDestination, bareDestination] of markdown.matchAll(MARKDOWN_LINK)) {
+    yield [angleDestination ?? bareDestination, image === '']
   }
 }
 
@@ -103,18 +104,21 @@ function resolveTarget(readme, target) {
   const resolved = path.posix.normalize(
     path.posix.join(path.posix.dirname(readme), decodePercentEscapes(bare))
   )
-  return resolved.startsWith('../') ? null : resolved
+  return resolved === '..' || resolved.startsWith('../') ? null : resolved
 }
 
 function collectLinks(root) {
   const links = []
   for (const readme of readmeFiles(root)) {
     const markdown = readFileSync(path.join(root, readme), 'utf8')
-    for (const target of new Set(localTargets(markdown))) {
-      if (EXTERNAL_TARGET.test(target)) {
-        continue
+    const targets = new Map()
+    for (const [target, allowDirectory] of localTargets(markdown)) {
+      if (!EXTERNAL_TARGET.test(target)) {
+        targets.set(target, (targets.get(target) ?? true) && allowDirectory)
       }
-      links.push({ readme, target, resolved: resolveTarget(readme, target) })
+    }
+    for (const [target, allowDirectory] of targets) {
+      links.push({ readme, target, resolved: resolveTarget(readme, target), allowDirectory })
     }
   }
   return links
@@ -122,9 +126,30 @@ function collectLinks(root) {
 
 export function findBrokenReadmeLinks(root) {
   const links = collectLinks(root)
-  const candidates = [...new Set(links.map((link) => link.resolved).filter(Boolean))]
+  const candidates = [
+    ...new Set(
+      links
+        .map(({ resolved }) => resolved?.replace(/\/$/, ''))
+        .filter((entry) => entry && entry !== '.')
+    )
+  ]
   const tracked = trackedFiles(root, candidates)
-  return links.filter(({ resolved }) => resolved === null || !tracked.has(resolved))
+  const directories = new Set(['.'])
+  for (const file of tracked) {
+    let directory = path.posix.dirname(file)
+    while (!directories.has(directory)) {
+      directories.add(directory)
+      directory = path.posix.dirname(directory)
+    }
+  }
+  return links
+    .filter(
+      ({ resolved, allowDirectory }) =>
+        resolved === null ||
+        (!tracked.has(resolved) &&
+          !(allowDirectory && directories.has(resolved.replace(/\/$/, ''))))
+    )
+    .map(({ readme, target, resolved }) => ({ readme, target, resolved }))
 }
 
 export function main(root = process.cwd()) {
