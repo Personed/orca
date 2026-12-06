@@ -142,8 +142,11 @@ export function getOptionalNumberFlag(
 ): number | undefined {
   const value = flags.get(name)
   rejectValuelessFlag(value, name)
-  if (typeof value !== 'string' || value.length === 0) {
+  if (typeof value !== 'string') {
     return undefined
+  }
+  if (value.length === 0) {
+    throw new RuntimeClientError('invalid_argument', `Missing value for --${name}.`)
   }
   const trimmed = value.trim()
   if (trimmed.length === 0) {
@@ -164,7 +167,7 @@ export function getOptionalPositiveIntegerFlag(
   if (value === undefined) {
     return undefined
   }
-  if (!Number.isInteger(value) || value <= 0) {
+  if (!Number.isSafeInteger(value) || value <= 0) {
     throw new RuntimeClientError('invalid_argument', `Invalid positive integer for --${name}`)
   }
   return value
@@ -178,7 +181,7 @@ export function getOptionalNonNegativeIntegerFlag(
   if (value === undefined) {
     return undefined
   }
-  if (!Number.isInteger(value) || value < 0) {
+  if (!Number.isSafeInteger(value) || value < 0) {
     throw new RuntimeClientError('invalid_argument', `Invalid non-negative integer for --${name}`)
   }
   return value
