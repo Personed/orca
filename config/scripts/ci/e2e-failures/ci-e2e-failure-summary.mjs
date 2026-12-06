@@ -25,10 +25,7 @@ export function e2eFailureSummary(report) {
           title: [...titles, spec.title].join(' › '),
           project: test.projectName,
           status: test.status,
-          message: errors
-            .map((error) => error.message ?? error.value ?? '')
-            .join('\n')
-            .slice(0, 2000)
+          message: errors.map((error) => error.message ?? error.value ?? '').join('\n')
         })
       }
     }
@@ -50,7 +47,7 @@ export function renderE2eFailures(summary, records = [], now = new Date()) {
       .replaceAll('>', '&gt;')
   const tracked = trackE2eFailures(summary.failures, records, now)
   const details = (failure) =>
-    `<details><summary>${escape(failure.status)}: ${escape(failure.file)} — ${escape(failure.title)}</summary><pre>${escape(failure.message)}</pre></details>`
+    `<details><summary>${escape(failure.status)}: ${escape(failure.file)} — ${escape(failure.title)}</summary><pre>${escape(failure.message.slice(0, 2000))}</pre></details>`
   return [
     '## E2E results',
     '',
