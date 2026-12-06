@@ -125,10 +125,14 @@ function resolveTarget(readme, target) {
   if (!bare) {
     return null
   }
-  const resolved = path.posix.normalize(
-    path.posix.join(path.posix.dirname(readme), decodePercentEscapes(bare))
-  )
-  return resolved === '..' || resolved.startsWith('../') ? null : resolved
+  const decoded = decodePercentEscapes(bare)
+  // GitHub interprets a leading slash relative to the repository root.
+  const resolved = bare.startsWith('/')
+    ? path.posix.normalize(decoded.slice(1))
+    : path.posix.join(path.posix.dirname(readme), decoded)
+  return resolved === '..' || resolved.startsWith('../') || path.posix.isAbsolute(resolved)
+    ? null
+    : resolved
 }
 
 function collectLinks(root) {
