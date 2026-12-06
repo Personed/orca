@@ -26,3 +26,9 @@ it('rejects integer flags that would be rounded before the request', () => {
     'Invalid non-negative integer for --count'
   )
 })
+
+it('distinguishes an omitted integer flag from one explicitly given an empty value', () => {
+  expect(getOptionalPositiveIntegerFlag(new Map(), 'count')).toBeUndefined()
+  const flags = new Map([['count', '']])
+  expect(() => getOptionalPositiveIntegerFlag(flags, 'count')).toThrow('Missing value for --count.')
+})

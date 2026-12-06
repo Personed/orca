@@ -142,8 +142,11 @@ export function getOptionalNumberFlag(
 ): number | undefined {
   const value = flags.get(name)
   rejectValuelessFlag(value, name)
-  if (typeof value !== 'string' || value.length === 0) {
+  if (typeof value !== 'string') {
     return undefined
+  }
+  if (value.length === 0) {
+    throw new RuntimeClientError('invalid_argument', `Missing value for --${name}.`)
   }
   const trimmed = value.trim()
   if (trimmed.length === 0) {
