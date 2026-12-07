@@ -25,10 +25,7 @@ export function e2eFailureSummary(report) {
           title: [...titles, spec.title].join(' › '),
           project: test.projectName,
           status: test.status,
-          message: errors
-            .map((error) => error.message ?? error.value ?? '')
-            .join('\n')
-            .slice(0, 2000)
+          message: errors.map((error) => error.message ?? error.value ?? '').join('\n')
         })
       }
     }
@@ -50,7 +47,7 @@ export function renderE2eFailures(summary, records = [], now = new Date()) {
       .replaceAll('>', '&gt;')
   const tracked = trackE2eFailures(summary.failures, records, now)
   const details = (failure) =>
-    `<details><summary>${escape(failure.status)}: ${escape(failure.file)} — ${escape(failure.title)}</summary><pre>${escape(failure.message)}</pre></details>`
+    `<details><summary>${escape(failure.status)}: ${escape(failure.file)} — ${escape(failure.title)}</summary><pre>${escape(failure.message.slice(0, 2000))}</pre></details>`
   return [
     '## E2E results',
     '',
@@ -77,16 +74,19 @@ export function renderE2eFailures(summary, records = [], now = new Date()) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let output
   try {
     const summary = e2eFailureSummary(JSON.parse(readFileSync(process.argv[2], 'utf8')))
     const records = JSON.parse(
       readFileSync(new URL('../../../e2e-failure-tracking.json', import.meta.url), 'utf8')
     )
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderE2eFailures(summary, records))
+    output = renderE2eFailures(summary, records)
   } catch (error) {
-    appendFileSync(
-      process.env.GITHUB_STEP_SUMMARY,
-      `E2E report unavailable (${error.code ?? 'invalid report'}); inspect the failing step and traces.\n`
-    )
+    output = `E2E report unavailable (${error.code ?? 'invalid report'}); inspect the failing step and traces.\n`
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, output)
+  } else {
+    process.stdout.write(output)
   }
 }
