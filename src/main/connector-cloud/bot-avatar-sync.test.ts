@@ -143,14 +143,14 @@ it('sends a drawn icon only for the look the bot has now, and the mascot id only
   const sent: unknown[] = []
   let reads = 0
   let account = 'acct-1'
-  const start = (): BotAvatarSync =>
+  const start = (shownRecords: BotSlackIconShownRecords): BotAvatarSync =>
     new BotAvatarSync({
       bots: {
         enabled: () => true,
         list: () => [bot],
         readAvatarImage: async () => null,
         slackIcons: {
-          ...shownIn(folder),
+          shownRecords,
           read: async () => {
             const icon = await readBotSlackIcon(localBotHomeFilesystem, folder, bot)
             reads += 1
@@ -170,7 +170,8 @@ it('sends a drawn icon only for the look the bot has now, and the mascot id only
         }
       })
     })
-  let sync = start()
+  const shownRecords = shownIn(folder).shownRecords
+  let sync = start(shownRecords)
 
   sync.changed()
   await vi.waitFor(() => expect(sent).toHaveLength(1))
@@ -196,7 +197,8 @@ it('sends a drawn icon only for the look the bot has now, and the mascot id only
   expect(sent[2]).toMatchObject({ v: 1, kind: 'upload', png: party.toString('base64') })
 
   // Quit after a look's save, before its drawing: the restarted host still leaves the last drawing.
-  sync = start()
+  await shownRecords.finalSave()
+  sync = start(shownIn(folder).shownRecords)
   const restarted = reads
   bot = { ...bot, avatarOutfit: 'reviewer' }
   sync.changed()
